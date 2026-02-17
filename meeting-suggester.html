@@ -1,0 +1,981 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Meeting Time Suggester</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f0f2f5;
+            color: #1a1a2e;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 30px 20px;
+        }
+
+        h1 {
+            text-align: center;
+            font-size: 1.8rem;
+            margin-bottom: 6px;
+            color: #1a1a2e;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 0.95rem;
+        }
+
+        /* Step indicators */
+        .steps {
+            display: flex;
+            justify-content: center;
+            gap: 8px;
+            margin-bottom: 30px;
+        }
+
+        .step {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.85rem;
+            color: #999;
+        }
+
+        .step.active { color: #4361ee; font-weight: 600; }
+        .step.done { color: #2ec4b6; }
+
+        .step-num {
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.8rem;
+            font-weight: 600;
+            background: #e0e0e0;
+            color: #999;
+        }
+
+        .step.active .step-num { background: #4361ee; color: #fff; }
+        .step.done .step-num { background: #2ec4b6; color: #fff; }
+
+        .step-connector {
+            width: 40px;
+            height: 2px;
+            background: #e0e0e0;
+            align-self: center;
+        }
+
+        .step-connector.done { background: #2ec4b6; }
+
+        /* Cards */
+        .card {
+            background: #fff;
+            border-radius: 12px;
+            padding: 24px;
+            margin-bottom: 20px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+        }
+
+        .card h2 {
+            font-size: 1.1rem;
+            margin-bottom: 16px;
+            color: #333;
+        }
+
+        /* Team member selection */
+        .team-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 10px;
+        }
+
+        .team-member {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 12px 14px;
+            border: 2px solid #e8e8e8;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.2s;
+            user-select: none;
+        }
+
+        .team-member:hover { border-color: #b8c4ff; background: #f8f9ff; }
+
+        .team-member.selected {
+            border-color: #4361ee;
+            background: #eef0ff;
+        }
+
+        .avatar {
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 600;
+            font-size: 0.85rem;
+            color: #fff;
+            flex-shrink: 0;
+        }
+
+        .member-info { flex: 1; }
+        .member-name { font-weight: 600; font-size: 0.9rem; }
+        .member-role { font-size: 0.75rem; color: #888; }
+
+        .checkmark {
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            border: 2px solid #ddd;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            transition: all 0.2s;
+        }
+
+        .team-member.selected .checkmark {
+            background: #4361ee;
+            border-color: #4361ee;
+        }
+
+        .checkmark svg { display: none; }
+        .team-member.selected .checkmark svg { display: block; }
+
+        /* Date picker */
+        .date-row {
+            display: flex;
+            gap: 12px;
+            align-items: end;
+            flex-wrap: wrap;
+        }
+
+        .date-field { flex: 1; min-width: 180px; }
+
+        .date-field label {
+            display: block;
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: #666;
+            margin-bottom: 6px;
+        }
+
+        .date-field input, .date-field select {
+            width: 100%;
+            padding: 10px 12px;
+            border: 2px solid #e8e8e8;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .date-field input:focus, .date-field select:focus { border-color: #4361ee; }
+
+        /* Duration select */
+        .duration-options {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .duration-btn {
+            padding: 8px 16px;
+            border: 2px solid #e8e8e8;
+            border-radius: 8px;
+            background: #fff;
+            cursor: pointer;
+            font-size: 0.85rem;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+
+        .duration-btn:hover { border-color: #b8c4ff; }
+        .duration-btn.selected { border-color: #4361ee; background: #eef0ff; color: #4361ee; }
+
+        /* Button */
+        .btn-primary {
+            display: block;
+            width: 100%;
+            padding: 14px;
+            background: #4361ee;
+            color: #fff;
+            border: none;
+            border-radius: 10px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+            margin-top: 10px;
+        }
+
+        .btn-primary:hover { background: #3451d1; }
+        .btn-primary:disabled { background: #b8c4ff; cursor: not-allowed; }
+
+        /* Results */
+        .results-section { display: none; }
+
+        .slot-list { display: flex; flex-direction: column; gap: 10px; }
+
+        .time-slot {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 16px;
+            border: 2px solid #e8e8e8;
+            border-radius: 10px;
+            transition: all 0.2s;
+        }
+
+        .time-slot:hover { border-color: #b8c4ff; background: #fafbff; }
+
+        .slot-left { display: flex; align-items: center; gap: 14px; }
+
+        .slot-day {
+            text-align: center;
+            min-width: 50px;
+        }
+
+        .slot-day .weekday {
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            font-weight: 600;
+            color: #4361ee;
+        }
+
+        .slot-day .date {
+            font-size: 1.3rem;
+            font-weight: 700;
+        }
+
+        .slot-day .month {
+            font-size: 0.7rem;
+            color: #888;
+        }
+
+        .slot-time {
+            font-size: 0.95rem;
+            font-weight: 600;
+        }
+
+        .slot-people {
+            font-size: 0.8rem;
+            color: #888;
+            margin-top: 2px;
+        }
+
+        .slot-badge {
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+
+        .badge-best { background: #d4f5e9; color: #0a8754; }
+        .badge-good { background: #fff3cd; color: #856404; }
+
+        .copy-btn {
+            padding: 8px 16px;
+            background: #eef0ff;
+            color: #4361ee;
+            border: none;
+            border-radius: 8px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            margin-left: 10px;
+        }
+
+        .copy-btn:hover { background: #dde1ff; }
+
+        .no-results {
+            text-align: center;
+            padding: 40px;
+            color: #888;
+        }
+
+        .selected-names {
+            font-size: 0.85rem;
+            color: #4361ee;
+            margin-top: 8px;
+            min-height: 20px;
+        }
+
+        /* Calendar preview */
+        .calendar-preview {
+            margin-top: 16px;
+            overflow-x: auto;
+        }
+
+        .calendar-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.8rem;
+        }
+
+        .calendar-table th {
+            padding: 8px 4px;
+            text-align: center;
+            font-weight: 600;
+            color: #666;
+            border-bottom: 2px solid #eee;
+        }
+
+        .calendar-table td {
+            padding: 4px 2px;
+            text-align: center;
+            height: 32px;
+            border-bottom: 1px solid #f5f5f5;
+        }
+
+        .cal-time {
+            font-size: 0.7rem;
+            color: #888;
+            text-align: right;
+            padding-right: 8px;
+            white-space: nowrap;
+        }
+
+        .cal-busy {
+            border-radius: 4px;
+            font-size: 0.65rem;
+            color: #fff;
+            padding: 2px 4px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .cal-free { background: #f0fdf4; }
+
+        .toast {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%) translateY(100px);
+            background: #333;
+            color: #fff;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            transition: transform 0.3s ease;
+            z-index: 100;
+        }
+
+        .toast.show { transform: translateX(-50%) translateY(0); }
+
+        @media (max-width: 600px) {
+            .team-grid { grid-template-columns: 1fr; }
+            .date-row { flex-direction: column; }
+            .time-slot { flex-direction: column; align-items: flex-start; gap: 10px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Meeting Time Suggester</h1>
+        <p class="subtitle">Find the best time for your team to meet with external partners</p>
+
+        <div class="steps">
+            <div class="step active" id="step1-indicator">
+                <span class="step-num">1</span> Select People
+            </div>
+            <div class="step-connector" id="conn1"></div>
+            <div class="step" id="step2-indicator">
+                <span class="step-num">2</span> Pick Dates
+            </div>
+            <div class="step-connector" id="conn2"></div>
+            <div class="step" id="step3-indicator">
+                <span class="step-num">3</span> View Suggestions
+            </div>
+        </div>
+
+        <!-- Step 1: Select Team Members -->
+        <div class="card" id="step1">
+            <h2>Select team members to include</h2>
+            <div class="team-grid" id="teamGrid"></div>
+            <div class="selected-names" id="selectedNames">No one selected yet</div>
+        </div>
+
+        <!-- Step 2: Meeting Preferences -->
+        <div class="card" id="step2">
+            <h2>Meeting preferences</h2>
+            <div class="date-row">
+                <div class="date-field">
+                    <label>Start Date</label>
+                    <input type="date" id="startDate">
+                </div>
+                <div class="date-field">
+                    <label>End Date</label>
+                    <input type="date" id="endDate">
+                </div>
+                <div class="date-field">
+                    <label>Preferred Time Range</label>
+                    <select id="timeRange">
+                        <option value="morning">Morning (9 AM - 12 PM)</option>
+                        <option value="afternoon">Afternoon (12 PM - 5 PM)</option>
+                        <option value="all" selected>Any time (9 AM - 5 PM)</option>
+                    </select>
+                </div>
+            </div>
+            <div style="margin-top: 16px;">
+                <label style="display:block; font-size:0.8rem; font-weight:600; color:#666; margin-bottom:6px;">Meeting Duration</label>
+                <div class="duration-options" id="durationOptions">
+                    <button class="duration-btn" data-minutes="30">30 min</button>
+                    <button class="duration-btn selected" data-minutes="60">1 hour</button>
+                    <button class="duration-btn" data-minutes="90">1.5 hours</button>
+                    <button class="duration-btn" data-minutes="120">2 hours</button>
+                </div>
+            </div>
+            <button class="btn-primary" id="findTimesBtn" disabled>Find Available Times</button>
+        </div>
+
+        <!-- Step 3: Results -->
+        <div class="results-section" id="results">
+            <div class="card">
+                <h2>Calendar Overview</h2>
+                <div class="calendar-preview" id="calendarPreview"></div>
+            </div>
+            <div class="card">
+                <h2 id="resultsTitle">Suggested Meeting Times</h2>
+                <div class="slot-list" id="slotList"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+        // ── Simulated team members and their calendar data ──
+        const teamMembers = [
+            {
+                id: 1,
+                name: "Claire",
+                role: "Project Lead",
+                color: "#4361ee",
+                calendar: generateCalendar("Claire")
+            },
+            {
+                id: 2,
+                name: "Olivia",
+                role: "Designer",
+                color: "#e63946",
+                calendar: generateCalendar("Olivia")
+            },
+            {
+                id: 3,
+                name: "Anthony",
+                role: "Developer",
+                color: "#2ec4b6",
+                calendar: generateCalendar("Anthony")
+            },
+            {
+                id: 4,
+                name: "Marcus",
+                role: "Marketing",
+                color: "#ff6b35",
+                calendar: generateCalendar("Marcus")
+            },
+            {
+                id: 5,
+                name: "Priya",
+                role: "Data Analyst",
+                color: "#9b5de5",
+                calendar: generateCalendar("Priya")
+            },
+            {
+                id: 6,
+                name: "James",
+                role: "Engineering Manager",
+                color: "#00b4d8",
+                calendar: generateCalendar("James")
+            }
+        ];
+
+        // Generate realistic-looking calendar events for a person
+        function generateCalendar(name) {
+            const events = [];
+            const today = new Date();
+            const meetingTypes = [
+                "Team Standup", "1:1 Sync", "Sprint Planning",
+                "Design Review", "Client Call", "Lunch",
+                "Focus Time", "All-Hands", "Retrospective",
+                "Roadmap Review", "Code Review", "Workshop"
+            ];
+
+            // Seed a simple deterministic random based on name
+            let seed = 0;
+            for (let i = 0; i < name.length; i++) seed += name.charCodeAt(i);
+
+            function seededRandom() {
+                seed = (seed * 16807 + 0) % 2147483647;
+                return (seed - 1) / 2147483646;
+            }
+
+            // Generate events for the next 14 days
+            for (let d = 0; d < 14; d++) {
+                const date = new Date(today);
+                date.setDate(today.getDate() + d);
+
+                // Skip weekends
+                if (date.getDay() === 0 || date.getDay() === 6) continue;
+
+                // Each person has 2-5 meetings per day
+                const numMeetings = Math.floor(seededRandom() * 4) + 2;
+                const usedHours = new Set();
+
+                for (let m = 0; m < numMeetings; m++) {
+                    const startHour = Math.floor(seededRandom() * 8) + 9; // 9 AM - 4 PM
+                    if (usedHours.has(startHour)) continue;
+                    usedHours.add(startHour);
+
+                    const durationMinutes = seededRandom() > 0.5 ? 60 : 30;
+                    const type = meetingTypes[Math.floor(seededRandom() * meetingTypes.length)];
+
+                    events.push({
+                        date: formatDate(date),
+                        startHour: startHour,
+                        startMinute: 0,
+                        durationMinutes: durationMinutes,
+                        title: type
+                    });
+                }
+            }
+
+            return events;
+        }
+
+        function formatDate(d) {
+            return d.getFullYear() + '-' +
+                String(d.getMonth() + 1).padStart(2, '0') + '-' +
+                String(d.getDate()).padStart(2, '0');
+        }
+
+        // ── State ──
+        let selectedMembers = new Set();
+        let selectedDuration = 60;
+
+        // ── Initialize ──
+        function init() {
+            renderTeamGrid();
+            setupDateDefaults();
+            setupDurationButtons();
+            document.getElementById('findTimesBtn').addEventListener('click', findAvailableTimes);
+        }
+
+        function renderTeamGrid() {
+            const grid = document.getElementById('teamGrid');
+            grid.innerHTML = teamMembers.map(member => `
+                <div class="team-member" data-id="${member.id}" onclick="toggleMember(${member.id})">
+                    <div class="avatar" style="background:${member.color}">${member.name.charAt(0)}</div>
+                    <div class="member-info">
+                        <div class="member-name">${member.name}</div>
+                        <div class="member-role">${member.role}</div>
+                    </div>
+                    <div class="checkmark">
+                        <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+                            <path d="M2 6L5 9L10 3" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+                        </svg>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function toggleMember(id) {
+            if (selectedMembers.has(id)) {
+                selectedMembers.delete(id);
+            } else {
+                selectedMembers.add(id);
+            }
+
+            document.querySelectorAll('.team-member').forEach(el => {
+                el.classList.toggle('selected', selectedMembers.has(parseInt(el.dataset.id)));
+            });
+
+            updateSelectedNames();
+            updateButtonState();
+            updateSteps();
+        }
+
+        function updateSelectedNames() {
+            const el = document.getElementById('selectedNames');
+            if (selectedMembers.size === 0) {
+                el.textContent = 'No one selected yet';
+                return;
+            }
+            const names = teamMembers
+                .filter(m => selectedMembers.has(m.id))
+                .map(m => m.name);
+
+            if (names.length === 1) {
+                el.textContent = names[0] + ' selected';
+            } else {
+                el.textContent = names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] + ' selected';
+            }
+        }
+
+        function setupDateDefaults() {
+            const today = new Date();
+            const nextWeek = new Date(today);
+            nextWeek.setDate(today.getDate() + 7);
+
+            // Default: tomorrow to next week
+            const tomorrow = new Date(today);
+            tomorrow.setDate(today.getDate() + 1);
+
+            document.getElementById('startDate').value = formatDate(tomorrow);
+            document.getElementById('endDate').value = formatDate(nextWeek);
+            document.getElementById('startDate').min = formatDate(today);
+            document.getElementById('endDate').min = formatDate(today);
+        }
+
+        function setupDurationButtons() {
+            document.querySelectorAll('.duration-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.duration-btn').forEach(b => b.classList.remove('selected'));
+                    btn.classList.add('selected');
+                    selectedDuration = parseInt(btn.dataset.minutes);
+                });
+            });
+        }
+
+        function updateButtonState() {
+            document.getElementById('findTimesBtn').disabled = selectedMembers.size === 0;
+        }
+
+        function updateSteps() {
+            const s1 = document.getElementById('step1-indicator');
+            const s2 = document.getElementById('step2-indicator');
+            const conn1 = document.getElementById('conn1');
+
+            if (selectedMembers.size > 0) {
+                s1.className = 'step done';
+                s2.className = 'step active';
+                conn1.className = 'step-connector done';
+            } else {
+                s1.className = 'step active';
+                s2.className = 'step';
+                conn1.className = 'step-connector';
+            }
+        }
+
+        // ── Core: Find available times ──
+        function findAvailableTimes() {
+            const startDate = document.getElementById('startDate').value;
+            const endDate = document.getElementById('endDate').value;
+            const timeRange = document.getElementById('timeRange').value;
+
+            if (!startDate || !endDate) {
+                showToast('Please select a date range');
+                return;
+            }
+
+            const selected = teamMembers.filter(m => selectedMembers.has(m.id));
+            if (selected.length === 0) {
+                showToast('Please select at least one team member');
+                return;
+            }
+
+            let rangeStart = 9, rangeEnd = 17;
+            if (timeRange === 'morning') { rangeStart = 9; rangeEnd = 12; }
+            if (timeRange === 'afternoon') { rangeStart = 12; rangeEnd = 17; }
+
+            const slots = [];
+            const current = new Date(startDate + 'T00:00:00');
+            const end = new Date(endDate + 'T00:00:00');
+
+            while (current <= end) {
+                // Skip weekends
+                if (current.getDay() !== 0 && current.getDay() !== 6) {
+                    const dateStr = formatDate(current);
+
+                    // Check each 30-min block in the range
+                    for (let hour = rangeStart; hour < rangeEnd; hour++) {
+                        for (let min = 0; min < 60; min += 30) {
+                            const slotStartMin = hour * 60 + min;
+                            const slotEndMin = slotStartMin + selectedDuration;
+
+                            // Don't go past end of range
+                            if (slotEndMin > rangeEnd * 60) continue;
+
+                            // Check if ALL selected members are free
+                            let allFree = true;
+                            for (const member of selected) {
+                                if (hasConflict(member.calendar, dateStr, slotStartMin, slotEndMin)) {
+                                    allFree = false;
+                                    break;
+                                }
+                            }
+
+                            if (allFree) {
+                                slots.push({
+                                    date: dateStr,
+                                    startHour: hour,
+                                    startMinute: min,
+                                    endHour: Math.floor(slotEndMin / 60),
+                                    endMinute: slotEndMin % 60,
+                                    members: selected.map(m => m.name)
+                                });
+                            }
+                        }
+                    }
+                }
+
+                current.setDate(current.getDate() + 1);
+            }
+
+            // Merge adjacent slots and pick the best ones
+            const mergedSlots = mergeAndRank(slots);
+
+            // Update steps
+            document.getElementById('step2-indicator').className = 'step done';
+            document.getElementById('step3-indicator').className = 'step active';
+            document.getElementById('conn2').className = 'step-connector done';
+
+            renderCalendarPreview(selected, startDate, endDate, rangeStart, rangeEnd);
+            renderResults(mergedSlots, selected);
+        }
+
+        function hasConflict(calendar, dateStr, slotStartMin, slotEndMin) {
+            for (const event of calendar) {
+                if (event.date !== dateStr) continue;
+
+                const eventStartMin = event.startHour * 60 + event.startMinute;
+                const eventEndMin = eventStartMin + event.durationMinutes;
+
+                // Overlap check
+                if (slotStartMin < eventEndMin && slotEndMin > eventStartMin) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        function mergeAndRank(slots) {
+            if (slots.length === 0) return [];
+
+            // Group by date, then pick the best starting time per block
+            const grouped = {};
+            for (const slot of slots) {
+                const key = slot.date;
+                if (!grouped[key]) grouped[key] = [];
+                grouped[key].push(slot);
+            }
+
+            const results = [];
+            for (const date of Object.keys(grouped).sort()) {
+                const daySlots = grouped[date];
+
+                // Find contiguous blocks and pick the start of each
+                let blockStart = null;
+                let prev = null;
+
+                for (const slot of daySlots) {
+                    const startMin = slot.startHour * 60 + slot.startMinute;
+
+                    if (prev === null || startMin > prev + 30) {
+                        // New block
+                        if (blockStart) results.push(blockStart);
+                        blockStart = slot;
+                    }
+
+                    prev = startMin;
+                }
+
+                if (blockStart) results.push(blockStart);
+            }
+
+            // Rank: prefer mid-morning (10-11) and early afternoon (1-3)
+            results.forEach(slot => {
+                const h = slot.startHour;
+                if (h >= 10 && h <= 11) slot.rank = 1;
+                else if (h >= 13 && h <= 15) slot.rank = 2;
+                else slot.rank = 3;
+            });
+
+            results.sort((a, b) => {
+                if (a.date !== b.date) return a.date.localeCompare(b.date);
+                return a.rank - b.rank;
+            });
+
+            // Return top suggestions (max 10)
+            return results.slice(0, 10);
+        }
+
+        function renderCalendarPreview(selected, startDate, endDate, rangeStart, rangeEnd) {
+            const container = document.getElementById('calendarPreview');
+
+            // Collect dates
+            const dates = [];
+            const current = new Date(startDate + 'T00:00:00');
+            const end = new Date(endDate + 'T00:00:00');
+            while (current <= end) {
+                if (current.getDay() !== 0 && current.getDay() !== 6) {
+                    dates.push(new Date(current));
+                }
+                current.setDate(current.getDate() + 1);
+            }
+
+            // Limit to 5 days for readability
+            const displayDates = dates.slice(0, 5);
+            const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+            const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+            let html = '<table class="calendar-table"><thead><tr><th></th>';
+            for (const d of displayDates) {
+                html += `<th>${days[d.getDay()]} ${months[d.getMonth()]} ${d.getDate()}</th>`;
+            }
+            html += '</tr></thead><tbody>';
+
+            for (let hour = rangeStart; hour < rangeEnd; hour++) {
+                html += '<tr>';
+                const ampm = hour >= 12 ? 'PM' : 'AM';
+                const displayHour = hour > 12 ? hour - 12 : hour;
+                html += `<td class="cal-time">${displayHour}:00 ${ampm}</td>`;
+
+                for (const d of displayDates) {
+                    const dateStr = formatDate(d);
+                    const events = [];
+
+                    for (const member of selected) {
+                        for (const event of member.calendar) {
+                            if (event.date === dateStr && event.startHour === hour) {
+                                events.push({ ...event, memberName: member.name, color: member.color });
+                            }
+                        }
+                    }
+
+                    if (events.length > 0) {
+                        const labels = events.map(e =>
+                            `<div class="cal-busy" style="background:${e.color}" title="${e.memberName}: ${e.title}">${e.memberName.charAt(0)}: ${e.title}</div>`
+                        ).join('');
+                        html += `<td>${labels}</td>`;
+                    } else {
+                        html += `<td class="cal-free"></td>`;
+                    }
+                }
+
+                html += '</tr>';
+            }
+
+            html += '</tbody></table>';
+            container.innerHTML = html;
+        }
+
+        function renderResults(slots, selected) {
+            const section = document.getElementById('results');
+            const list = document.getElementById('slotList');
+            const title = document.getElementById('resultsTitle');
+
+            section.style.display = 'block';
+
+            if (slots.length === 0) {
+                title.textContent = 'No Available Times Found';
+                list.innerHTML = `
+                    <div class="no-results">
+                        <p>No common free slots found for the selected people and date range.</p>
+                        <p style="margin-top:8px; font-size:0.85rem;">Try expanding the date range, adjusting the time preference, or selecting fewer people.</p>
+                    </div>`;
+                return;
+            }
+
+            const names = selected.map(m => m.name);
+            title.textContent = `Suggested times for ${names.join(', ')}`;
+
+            const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+            const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+            list.innerHTML = slots.map((slot, i) => {
+                const d = new Date(slot.date + 'T00:00:00');
+                const badge = slot.rank === 1 ? '<span class="slot-badge badge-best">Best</span>' :
+                              slot.rank === 2 ? '<span class="slot-badge badge-good">Good</span>' : '';
+
+                const startStr = formatTime(slot.startHour, slot.startMinute);
+                const endStr = formatTime(slot.endHour, slot.endMinute);
+
+                return `
+                    <div class="time-slot">
+                        <div class="slot-left">
+                            <div class="slot-day">
+                                <div class="weekday">${days[d.getDay()]}</div>
+                                <div class="date">${d.getDate()}</div>
+                                <div class="month">${months[d.getMonth()]}</div>
+                            </div>
+                            <div>
+                                <div class="slot-time">${startStr} - ${endStr}</div>
+                                <div class="slot-people">All ${selected.length} members available</div>
+                            </div>
+                        </div>
+                        <div style="display:flex; align-items:center; gap:6px;">
+                            ${badge}
+                            <button class="copy-btn" onclick="copySlot(${i})" data-slot='${JSON.stringify({date: slot.date, start: startStr, end: endStr, names: names})}'>
+                                Copy to share
+                            </button>
+                        </div>
+                    </div>`;
+            }).join('');
+
+            // Scroll to results
+            section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        function formatTime(hour, minute) {
+            const ampm = hour >= 12 ? 'PM' : 'AM';
+            const h = hour > 12 ? hour - 12 : hour === 0 ? 12 : hour;
+            return `${h}:${String(minute).padStart(2, '0')} ${ampm}`;
+        }
+
+        function copySlot(index) {
+            const btn = document.querySelectorAll('.copy-btn')[index];
+            const data = JSON.parse(btn.dataset.slot);
+            const d = new Date(data.date + 'T00:00:00');
+            const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+            const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+            const text = `Hi! We'd like to propose the following meeting time:\n\n` +
+                `Date: ${days[d.getDay()]}, ${months[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}\n` +
+                `Time: ${data.start} - ${data.end}\n` +
+                `Attendees from our team: ${data.names.join(', ')}\n\n` +
+                `Please let us know if this works for you!`;
+
+            navigator.clipboard.writeText(text).then(() => {
+                showToast('Copied to clipboard! Paste into your email.');
+            }).catch(() => {
+                // Fallback: select a temp textarea
+                const ta = document.createElement('textarea');
+                ta.value = text;
+                document.body.appendChild(ta);
+                ta.select();
+                document.execCommand('copy');
+                document.body.removeChild(ta);
+                showToast('Copied to clipboard!');
+            });
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            toast.textContent = msg;
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 3000);
+        }
+
+        // ── Start ──
+        init();
+    </script>
+</body>
+</html>
